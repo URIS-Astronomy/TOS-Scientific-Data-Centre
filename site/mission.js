@@ -39,4 +39,5 @@
 
  window.TOSMission={show,telemetry};
  show('overview');
+ if(typeof data!=='undefined'&&Array.isArray(data.records))telemetry(data);
 })();
