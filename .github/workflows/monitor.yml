@@ -15,6 +15,8 @@ on:
       - collect.py
       - test_collect.py
       - site/index.html
+      - site/research.js
+      - test_research.cjs
       - site/sw.js
 permissions:
   contents: read
@@ -34,6 +36,10 @@ jobs:
           ref: main
       - name: Unit tests
         run: python3 -m unittest -v
+      - name: Research workspace checks
+        run: |
+          node --check site/research.js
+          node test_research.cjs
       - name: Collect public scientific data
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
