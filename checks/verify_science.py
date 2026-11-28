@@ -61,6 +61,20 @@ class ScienceTest(unittest.TestCase):
         self.assertGreater(z['y0'],0)
         self.assertAlmostEqual(s.photometry(0,0,2001,2001,5,8,13)['net_sum'],180.)
         with self.assertRaises(ValueError):s.plane(0)
+    def test_wcs_and_period(self):
+        path=self.path.with_name('wcs.fits')
+        h=fits.PrimaryHDU(np.zeros((32,32)))
+        for k,v in {'CTYPE1':'RA---TAN','CTYPE2':'DEC--TAN','CRPIX1':16.,'CRPIX2':16.,'CRVAL1':83.,'CRVAL2':-5.,'CDELT1':-.001,'CDELT2':.001,'RADESYS':'ICRS'}.items():h.header[k]=v
+        h.writeto(path);s.open_file(path)
+        w=s.pixel_world(0,15,15)
+        self.assertAlmostEqual(w['ra_deg'],83.)
+        self.assertAlmostEqual(w['dec_deg'],-5.)
+        with self.assertRaises(ValueError):s.pixel_world(0,-1,5)
+        t=np.linspace(0,30,180)+.03*np.sin(np.arange(180))
+        y=3+np.sin(2*np.pi*t/2.5)
+        result=s.periodogram(t,y,.5,5)
+        self.assertAlmostEqual(result['candidate_period'],2.5,delta=.03)
+        self.assertEqual(len(result['phase']),len(t))
     def test_gzip(self):
         z=self.path.with_suffix('.fits.gz')
         with gzip.open(z,'wb') as f:f.write(self.path.read_bytes())
