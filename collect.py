@@ -19,15 +19,37 @@ def classify(text):
 def record(source,key,title,category,kind,url,data):
     return dict(id=source+':'+str(key),source=source,title=str(title),category=category,kind=kind,url=url,collected_at=STAMP,data=data)
 def parse_gcn(body):
-    out={}
-    for key,title in re.findall(r'<a\b[^>]*href=["\x27](?:https://gcn\.nasa\.gov)?/circulars/(\d+)["\x27][^>]*>(.*?)</a>',body,re.I|re.S):
-        title=html.unescape(re.sub(r'<[^>]*>','',title)).strip()
-        if not title or title.isdigit(): continue
-        x=record('GCN',key,title,classify(title) or 'Transients','Scientific circular','https://gcn.nasa.gov/circulars/'+key,{'circular_id':key,'subject':title})
-        out[x['id']]=x
-    if not out: raise ValueError('GCN index not recognized')
-    return list(out.values())
-def gcn(): return parse_gcn(http('https://gcn.nasa.gov/circulars?view=index&limit=100').decode())
+    from html.parser import HTMLParser
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.key=None
+            self.parts=[]
+            self.rows={}
+        def handle_starttag(self,tag,attrs):
+            if tag!='a': return
+            href=dict(attrs).get('href') or ''
+            path=urllib.parse.urlsplit(href).path
+            m=re.fullmatch(r'(?:/?circulars/)?(\d+)/?',path)
+            if not m: return
+            self.key=m.group(1)
+            self.parts=[]
+        def handle_data(self,data):
+            if self.key: self.parts.append(data)
+        def handle_endtag(self,tag):
+            if tag!='a' or not self.key: return
+            key=self.key
+            title=' '.join(''.join(self.parts).split())
+            self.key=None
+            if not title or re.fullmatch(r'(?:GCN\s+)?(?:Circular\s+)?#?\d+',title,re.I): return
+            x=record('GCN',key,title,classify(title) or 'Transients','Scientific circular','https://gcn.nasa.gov/circulars/'+key,{'circular_id':key,'subject':title})
+            self.rows[x['id']]=x
+    p=Links()
+    p.feed(body)
+    if not p.rows: raise ValueError('GCN index not recognized')
+    return list(p.rows.values())
+def gcn():
+    return parse_gcn(http('https://gcn.nasa.gov/circulars/',headers={'Accept':'text/html','User-Agent':'Mozilla/5.0 (compatible; TOS Scientific Data Centre/1.1)'}).decode())
 def mast(mission):
     mjd=NOW.timestamp()/86400+40587
     out=[]
@@ -42,7 +64,7 @@ def mast(mission):
         if len(r['data'])<200: return out
     raise ValueError('MAST exceeds 1000 rows; incomplete window')
 def exo():
-    q='select top 200 pl_name,hostname,disc_year,discoverymethod,rowupdate,pl_orbper,pl_rade,sy_dist from pscomppars order by rowupdate desc,pl_name'
+    q='select top 200 pl_name,hostname,disc_year,discoverymethod,rowupdate,pl_orbper,pl_rade,sy_dist from ps where default_flag=1 order by rowupdate desc,pl_name'
     return [record('Exoplanet Archive',x['pl_name']+'|'+str(x.get('rowupdate')),x['pl_name']+' catalogue update','Exoplanets','Catalogue update','https://exoplanetarchive.ipac.caltech.edu/',x) for x in js(query('https://exoplanetarchive.ipac.caltech.edu/TAP/sync',query=q,format='json'))]
 def cad():
     r=js(query('https://ssd-api.jpl.nasa.gov/cad.api',**{'date-min':NOW.date().isoformat(),'date-max':(NOW.date()+dt.timedelta(days=30)).isoformat(),'dist-max':'0.05','fullname':'true'}))
@@ -78,7 +100,7 @@ def main():
         try: update(s,name,fn())
         except Exception as e:
             s.setdefault('status',{})[name]={'ok':False,'checked':STAMP,'error':type(e).__name__}
-            print(name,'FAILED',type(e).__name__)
+            print(name,'FAILED',type(e).__name__,str(e)[:250])
     pending=s.setdefault('pending',{})
     topic=os.environ.get('NTFY_TOPIC','')
     try:
