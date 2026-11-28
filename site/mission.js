@@ -20,7 +20,8 @@
  let skyPoints=[];
  const sky=document.getElementById('sky-map');
  function telemetry(data){
-  const records=data.records||[],ctx=sky.getContext('2d'),w=sky.width,h=sky.height,L=44,R=w-16,T=15,B=h-32;
+  const records=data.records||[],inventory=document.getElementById('source-inventory');inventory.replaceChildren();const counts=new Map();for(const r of records)counts.set(r.source,(counts.get(r.source)||0)+1);for(const name of [...new Set([...Object.keys(data.status||{}),...counts.keys()])].sort()){const row=document.createElement('button');row.type='button';row.className='inventory-row';const label=document.createElement('strong'),count=document.createElement('span'),health=document.createElement('small');label.textContent=name;count.textContent=(counts.get(name)||0).toLocaleString()+' stored records';const s=data.status?.[name];health.textContent=s?.ok?'Last check OK':s?'Last check failed':'Not checked';row.append(label,count,health);row.onclick=()=>{show('library');document.getElementById('source').value=name;document.getElementById('category').value='';document.getElementById('search').value='';document.getElementById('intent').value='all';document.getElementById('source').dispatchEvent(new Event('input'))};inventory.append(row)}if(!inventory.children.length)inventory.textContent='Awaiting published archive records.';
+  const ctx=sky.getContext('2d'),w=sky.width,h=sky.height,L=44,R=w-16,T=15,B=h-32;
   ctx.fillStyle='#071321';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#284052';ctx.fillStyle='#8da8bd';ctx.font='11px Arial';
   for(let k=0;k<=6;k++){let x=L+(R-L)*k/6;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,B);ctx.stroke();ctx.fillText(String(360-k*60)+'°',x-12,B+18)}
   for(let k=0;k<=6;k++){let y=T+(B-T)*k/6;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();ctx.fillText(String(90-k*30)+'°',6,y+4)}
@@ -32,11 +33,11 @@
   document.getElementById('sky-note').textContent=skyPoints.length+' archived science pointings • RA increases to the left • not current sky visibility';
   const recent=document.getElementById('recent-reports');recent.replaceChildren();
   const g=records.filter(r=>r.source==='GCN').sort((a,b)=>Number(b.id.split(':').pop())-Number(a.id.split(':').pop())).slice(0,5);
-  for(const r of g){const b=document.createElement('button');b.type='button';b.className='report-tile';const id=document.createElement('span'),title=document.createElement('strong');id.textContent=r.id+' / '+r.category;title.textContent=r.title;b.append(id,title);b.onclick=()=>{show('research');window.TOSResearch.open(r,records)};recent.append(b)}
+  for(const r of g){const b=document.createElement('button');b.type='button';b.className='report-tile';const id=document.createElement('span'),title=document.createElement('strong');id.textContent=r.id+' / '+r.category;title.textContent=r.title;b.append(id,title);b.onclick=()=>{show('research');window.TOSResearch.open(r,records,'Full report')};recent.append(b)}
   if(!g.length)recent.textContent='No GCN reports cached.';
   sky.onclick=e=>{const b=sky.getBoundingClientRect(),x=(e.clientX-b.left)*w/b.width,y=(e.clientY-b.top)*h/b.height;let best=null,min=18;for(const p of skyPoints){const d=Math.hypot(p.x-x,p.y-y);if(d<min){best=p;min=d}}if(best){show('research');window.TOSResearch.open(best.r,records)}};
  }
- document.getElementById('all-reports').onclick=()=>{show('library');const source=document.getElementById('source');source.value='GCN';source.dispatchEvent(new Event('input'))};
+ document.getElementById('all-reports').onclick=()=>{show('library');const source=document.getElementById('source');source.value='GCN';document.getElementById('category').value='';document.getElementById('search').value='';document.getElementById('intent').value='all';source.dispatchEvent(new Event('input'))};
 
  function back(){if(view!=='overview'){history.back()}else window.TOSOps?.exit?.()}
  const initial=location.hash==='#alerts'?'alerts':'overview';history.replaceState({tos:true,view:initial},'',location.pathname+location.search+(initial==='alerts'?'#alerts':''));
