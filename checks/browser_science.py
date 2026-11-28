@@ -4,6 +4,8 @@ from playwright.sync_api import sync_playwright,expect
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 fixture=ROOT/'checks'/'fixture.fits'
 subprocess.run(['python',str(ROOT/'checks'/'verify_science.py'),'--fixture',str(fixture)],check=True)
+large=ROOT/'checks'/'large-fixture.fits'
+subprocess.run(['python',str(ROOT/'checks'/'verify_science.py'),'--large-fixture',str(large)],check=True)
 server=subprocess.Popen(['python','-m','http.server','8765','--bind','127.0.0.1','--directory',str(ROOT/'site')])
 try:
     time.sleep(1)
@@ -78,6 +80,10 @@ try:
         page.get_by_label('Data quality mask HDU').select_option('3')
         page.get_by_role('button',name='Measure aperture').click()
         expect(page.locator('#standalone-lab pre').first).to_contain_text('"net_sum": 500',timeout=60000)
+        page.locator('#standalone-lab input[type=file]').set_input_files(str(large))
+        expect(page.locator('#standalone-lab .engine-status')).to_contain_text('READY /',timeout=120000)
+        expect(page.locator('#standalone-lab .engine-status')).to_contain_text('160.00 MiB')
+        expect(page.locator('#standalone-lab')).to_contain_text('2048 × 2048')
         assert not errors, errors
         browser.close()
         desktop=browser if False else p.chromium.launch(headless=True,args=['--no-sandbox'])
@@ -100,3 +106,4 @@ try:
 finally:
     server.terminate()
     fixture.unlink(missing_ok=True)
+    large.unlink(missing_ok=True)
