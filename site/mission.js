@@ -2,8 +2,9 @@
 (function(){
  const root=document.querySelector('main'), nav=document.querySelector('.mission-nav');
  let view='overview',labMounted=false;
- function show(next){
+ function show(next,restore=false){
   if(!['overview','library','lab','research','health'].includes(next))return;
+  if(!restore&&next!==view)history.pushState({tos:true,view:next},'',location.pathname+location.search+'#'+next);
   view=next;
   for(const section of root.querySelectorAll(':scope > section[data-page]'))section.hidden=!section.dataset.page.split(' ').includes(view);
   const ws=document.getElementById('research-workspace');
@@ -37,7 +38,10 @@
  }
  document.getElementById('all-reports').onclick=()=>{show('library');const source=document.getElementById('source');source.value='GCN';source.dispatchEvent(new Event('input'))};
 
- window.TOSMission={show,telemetry};
- show('overview');
+ function back(){if(view!=='overview'){history.back()}else if(confirm('Return to previous app or browser page?')){window.TOSOps?.exit?.()}}
+ history.replaceState({tos:true,view:'overview'},'',location.pathname+location.search);
+ window.addEventListener('popstate',e=>{if(e.state?.tos)show(e.state.view,true);else show('overview',true)});
+ window.TOSMission={show,telemetry,back};
+ show('overview',true);
  if(typeof data!=='undefined'&&Array.isArray(data.records))telemetry(data);
 })();
