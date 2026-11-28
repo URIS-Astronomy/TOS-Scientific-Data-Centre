@@ -3,7 +3,7 @@
  const root=document.querySelector('main'), nav=document.querySelector('.mission-nav');
  let view='overview',labMounted=false;
  function show(next,restore=false){
-  if(!['overview','library','lab','research','health','weather','advanced'].includes(next))return;
+  if(!['overview','library','lab','research','health','weather','advanced','alerts'].includes(next))return;
   if(!restore&&next!==view)history.pushState({tos:true,view:next},'',location.pathname+location.search+'#'+next);
   if(view==='advanced'&&next!=='advanced')window.TOSAdvanced?.stop();view=next;
   for(const section of root.querySelectorAll(':scope > section[data-page]'))section.hidden=!section.dataset.page.split(' ').includes(view);
@@ -39,10 +39,10 @@
  document.getElementById('all-reports').onclick=()=>{show('library');const source=document.getElementById('source');source.value='GCN';source.dispatchEvent(new Event('input'))};
 
  function back(){if(view!=='overview'){history.back()}else window.TOSOps?.exit?.()}
- history.replaceState({tos:true,view:'overview'},'',location.pathname+location.search);
+ const initial=location.hash==='#alerts'?'alerts':'overview';history.replaceState({tos:true,view:initial},'',location.pathname+location.search+(initial==='alerts'?'#alerts':''));
  let guarded=false;document.addEventListener('pointerdown',()=>{if(!guarded){guarded=true;if(view==='overview')history.pushState({tos:true,view:'overview',guard:true},'',location.pathname+location.search+'#overview')}},{once:true,capture:true});
  window.addEventListener('popstate',e=>{const was=view;if(e.state?.tos){show(e.state.view,true);if(was==='overview'&&view==='overview'&&!e.state.guard){history.pushState({tos:true,view:'overview',guard:true},'',location.pathname+location.search+'#overview');window.TOSOps?.exit?.()}}else show('overview',true)});
  window.TOSMission={show,telemetry,back};
- show('overview',true);
+ show(location.hash==='#alerts'?'alerts':'overview',true);
  if(typeof data!=='undefined'&&Array.isArray(data.records))telemetry(data);
 })();
