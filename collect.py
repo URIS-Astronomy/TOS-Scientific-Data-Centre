@@ -76,7 +76,34 @@ def cad():
         title=str(x.get('fullname') or x['des']).strip()
         out.append(record('JPL CAD',str(x['des'])+'|'+str(x['cd']),title+' predicted Earth approach',classify(title) or 'Small bodies','Predicted approach, not discovery','https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr='+urllib.parse.quote(str(x['des'])),x))
     return out
-SOURCES={'GCN':(15,gcn),'JWST':(60,lambda:mast('JWST')),'HST':(60,lambda:mast('HST')),'Exoplanet Archive':(360,exo),'JPL CAD':(360,cad)}
+def parse_solar(rows):
+    if not isinstance(rows,list): raise ValueError('NOAA response not a list')
+    out=[]
+    for x in rows:
+        if not isinstance(x,dict): raise ValueError('Invalid NOAA row')
+        start=x.get('begin_time')
+        peak=x.get('max_class')
+        if not start or not peak or not re.fullmatch(r'[ABCMX]\d+(?:\.\d+)?',str(peak)): continue
+        out.append(record('NOAA GOES',str(start)+'|'+str(peak),'GOES solar flare '+str(peak),'Solar flares','Operational X-ray flare report','https://www.swpc.noaa.gov/products/goes-x-ray-flux',x))
+    if rows and not out: raise ValueError('No recognized flare rows')
+    return out
+def solar():
+    return parse_solar(js('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json'))
+def parse_gw(payload):
+    events=payload.get('events') if isinstance(payload,dict) else None
+    if not isinstance(events,dict): raise ValueError('GWOSC event dictionary missing')
+    out=[]
+    for key,x in events.items():
+        if not isinstance(x,dict): continue
+        name=x.get('commonName') or key
+        if not re.fullmatch(r'GW[0-9A-Za-z_+-]+',str(name)): continue
+        # Preserve catalogue version, not a new detection announcement.
+        out.append(record('GWOSC',key,str(name)+' public event catalogue','Gravitational waves','Published catalogue entry','https://gwosc.org/eventapi/',x))
+    if events and not out: raise ValueError('No recognized GW events')
+    return out
+def gw():
+    return parse_gw(js('https://gwosc.org/eventapi/jsonfull/GWTC/'))
+SOURCES={'GCN':(15,gcn),'JWST':(60,lambda:mast('JWST')),'HST':(60,lambda:mast('HST')),'Exoplanet Archive':(360,exo),'JPL CAD':(360,cad),'NOAA GOES':(30,solar),'GWOSC':(360,gw)}
 def update(s,source,rows):
     seen=s.setdefault('seen',{}).setdefault(source,{})
     initial=source not in s.setdefault('initialized',[])
