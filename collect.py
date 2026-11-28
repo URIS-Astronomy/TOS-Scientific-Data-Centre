@@ -111,7 +111,11 @@ def update(s,source,rows):
         if x['id'] not in seen:
             seen[x['id']]=STAMP
             s.setdefault('records',{})[x['id']]=x
-            if not initial: s.setdefault('pending',{})[x['id']]=x
+            if not initial:
+                s.setdefault('pending',{})[x['id']]=x
+                journal=s.setdefault('alert_history',{})
+                journal[x['id']]={k:x[k] for k in ('id','source','title','category','kind','url','collected_at')}
+                journal[x['id']]['type']='new_record'
     if initial: s['initialized'].append(source)
     s.setdefault('status',{})[source]={'ok':True,'checked':STAMP,'rows':len(rows),'baseline':initial}
     return initial
@@ -201,9 +205,11 @@ def main():
         s['notification']={'ok':True,'checked':STAMP,'pending':len(pending),'test_accepted_at':s.get('push_test_accepted')}
     except Exception as e:
         s['notification']={'ok':False,'checked':STAMP,'pending':len(pending),'error':type(e).__name__ if topic else 'NTFY_TOPIC not configured'}
+    history=sorted(s.get('alert_history',{}).values(),key=lambda x:(x['collected_at'],x['id']),reverse=True)[:2000]
+    s['alert_history']={x['id']:x for x in history}
     records=sorted(s.get('records',{}).values(),key=lambda x:x['collected_at'],reverse=True)[:5000]
     s['records']={x['id']:x for x in records}
     SITE.mkdir(exist_ok=True)
     STATE.write_text(json.dumps(s,ensure_ascii=False,separators=(',',':')))
-    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification'],'report_status':s.get('report_status',{}),'product_status':s.get('product_status',{})},ensure_ascii=False,separators=(',',':')))
+    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification'],'alerts':history,'report_status':s.get('report_status',{}),'product_status':s.get('product_status',{})},ensure_ascii=False,separators=(',',':')))
 if __name__=='__main__': main()
