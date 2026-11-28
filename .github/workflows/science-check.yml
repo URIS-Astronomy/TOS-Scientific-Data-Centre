@@ -11,6 +11,7 @@ on:
       - 'site/install.js'
       - 'site/manifest.webmanifest'
       - 'site/icon.svg'
+      - 'site/sw.js'
       - 'site/research.js'
       - 'checks/**'
       - '.github/workflows/science-check.yml'
@@ -36,5 +37,7 @@ jobs:
         run: python checks/verify_science.py -v
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Verify real browser manifest, installability and app shell
+        run: python checks/verify_pwa.py
       - name: Verify mission UI and browser science worker
         run: python checks/browser_science.py
