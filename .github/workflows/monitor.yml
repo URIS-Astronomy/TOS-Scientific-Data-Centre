@@ -16,6 +16,11 @@ on:
       - test_collect.py
       - site/index.html
       - site/research.js
+      - site/mission.css
+      - site/mission.js
+      - site/science.js
+      - site/science-worker.js
+      - site/science_engine.py
       - test_research.cjs
       - site/sw.js
 permissions:
@@ -39,6 +44,10 @@ jobs:
       - name: Research workspace checks
         run: |
           node --check site/research.js
+          node --check site/mission.js
+          node --check site/science.js
+          node --check site/science-worker.js
+          python3 -m py_compile site/science_engine.py
           node test_research.cjs
       - name: Collect public scientific data
         env:
