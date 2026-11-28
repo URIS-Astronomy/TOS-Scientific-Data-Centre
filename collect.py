@@ -1,0 +1,101 @@
+"""TOS cloud collector; public scientific metadata, not discovery claims."""
+import datetime as dt, json, os, pathlib, re, urllib.request, urllib.parse, html
+ROOT=pathlib.Path(__file__).parent
+NOW=dt.datetime.now(dt.timezone.utc)
+STAMP=NOW.isoformat()
+STATE=ROOT/'state.json'
+SITE=ROOT/'site'
+def http(url,data=None,headers=None):
+    req=urllib.request.Request(url,data=data,headers={'User-Agent':'TOS Scientific Data Centre/1.0',**(headers or {})})
+    with urllib.request.urlopen(req,timeout=40) as r:
+        b=r.read(16000001)
+        if len(b)>16000000: raise ValueError('Response exceeds limit')
+        return b
+def query(base,**params): return base+'?'+urllib.parse.urlencode(params)
+def js(url,data=None): return json.loads(http(url,data))
+def classify(text):
+    patterns=[(r'\bGRB\b|GRB\d|gamma.ray burst','GRB'),(r'neutrino|IceCube','Neutrinos'),(r'gravitational wave|kilonova|\bLVK\b','Gravitational waves'),(r'supernova|\bSN\s*20\d\d','Supernovae'),(r'protostar|young stellar|\bYSO\b','Protostars'),(r'nebula','Nebulae'),(r'galax(y|ies)|\bAGN\b','Galaxies'),(r'black hole','Black holes'),(r'comet|\b[123]I/','Comets'),(r'asteroid','Asteroids'),(r'exoplanet','Exoplanets'),(r'\b(Jupiter|Saturn|Mars|Neptune|Uranus|Venus|Mercury)\b','Planets'),(r'\b(moon|Titan|Europa)\b','Moons'),(r'\bstar\b|stellar','Stars')]
+    return next((c for p,c in patterns if re.search(p,text,re.I)),None)
+def record(source,key,title,category,kind,url,data):
+    return dict(id=source+':'+str(key),source=source,title=str(title),category=category,kind=kind,url=url,collected_at=STAMP,data=data)
+def parse_gcn(body):
+    out={}
+    for key,title in re.findall(r'<a\b[^>]*href=["\x27](?:https://gcn\.nasa\.gov)?/circulars/(\d+)["\x27][^>]*>(.*?)</a>',body,re.I|re.S):
+        title=html.unescape(re.sub(r'<[^>]*>','',title)).strip()
+        if not title or title.isdigit(): continue
+        x=record('GCN',key,title,classify(title) or 'Transients','Scientific circular','https://gcn.nasa.gov/circulars/'+key,{'circular_id':key,'subject':title})
+        out[x['id']]=x
+    if not out: raise ValueError('GCN index not recognized')
+    return list(out.values())
+def gcn(): return parse_gcn(http('https://gcn.nasa.gov/circulars?view=index&limit=100').decode())
+def mast(mission):
+    mjd=NOW.timestamp()/86400+40587
+    out=[]
+    for page in range(1,6):
+        req={'service':'Mast.Caom.Filtered','params':{'columns':'*','filters':[{'paramName':'obs_collection','values':[mission]},{'paramName':'dataRights','values':['public']},{'paramName':'t_obs_release','values':[{'min':mjd-3,'max':mjd}]}]},'format':'json','pagesize':200,'page':page}
+        r=js('https://mast.stsci.edu/api/v0/invoke',urllib.parse.urlencode({'request':json.dumps(req)}).encode())
+        if r.get('status') not in (None,'COMPLETE') or not isinstance(r.get('data'),list): raise ValueError('MAST incomplete')
+        for x in r['data']:
+            if str(x.get('dataRights','')).lower()!='public' or x.get('obsid') is None: continue
+            target=x.get('target_name') or 'Unknown target'
+            out.append(record(mission,x['obsid'],mission+' public release: '+str(target),classify(str(target)+' '+str(x.get('target_classification',''))) or 'Archive releases','Public observation metadata','https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html',x))
+        if len(r['data'])<200: return out
+    raise ValueError('MAST exceeds 1000 rows; incomplete window')
+def exo():
+    q='select top 200 pl_name,hostname,disc_year,discoverymethod,rowupdate,pl_orbper,pl_rade,sy_dist from pscomppars order by rowupdate desc,pl_name'
+    return [record('Exoplanet Archive',x['pl_name']+'|'+str(x.get('rowupdate')),x['pl_name']+' catalogue update','Exoplanets','Catalogue update','https://exoplanetarchive.ipac.caltech.edu/',x) for x in js(query('https://exoplanetarchive.ipac.caltech.edu/TAP/sync',query=q,format='json'))]
+def cad():
+    r=js(query('https://ssd-api.jpl.nasa.gov/cad.api',**{'date-min':NOW.date().isoformat(),'date-max':(NOW.date()+dt.timedelta(days=30)).isoformat(),'dist-max':'0.05','fullname':'true'}))
+    if str(r.get('count'))=='0': return []
+    if not isinstance(r.get('data'),list): raise ValueError('JPL invalid response')
+    out=[]
+    for row in r['data']:
+        x=dict(zip(r['fields'],row))
+        title=str(x.get('fullname') or x['des']).strip()
+        out.append(record('JPL CAD',str(x['des'])+'|'+str(x['cd']),title+' predicted Earth approach',classify(title) or 'Small bodies','Predicted approach, not discovery','https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr='+urllib.parse.quote(str(x['des'])),x))
+    return out
+SOURCES={'GCN':(15,gcn),'JWST':(60,lambda:mast('JWST')),'HST':(60,lambda:mast('HST')),'Exoplanet Archive':(360,exo),'JPL CAD':(360,cad)}
+def update(s,source,rows):
+    seen=s.setdefault('seen',{}).setdefault(source,{})
+    initial=source not in s.setdefault('initialized',[])
+    for x in rows:
+        if x['id'] not in seen:
+            seen[x['id']]=STAMP
+            s.setdefault('records',{})[x['id']]=x
+            if not initial: s.setdefault('pending',{})[x['id']]=x
+    if initial: s['initialized'].append(source)
+    s.setdefault('status',{})[source]={'ok':True,'checked':STAMP,'rows':len(rows),'baseline':initial}
+    return initial
+def push(topic,title,message,link):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{24,64}',topic): raise ValueError('Invalid topic')
+    payload=json.dumps({'topic':topic,'title':title,'message':message,'click':link,'tags':['telescope']}).encode()
+    http('https://ntfy.sh/',payload,{'Content-Type':'application/json'})
+def main():
+    s=json.loads(STATE.read_text()) if STATE.exists() else {}
+    for name,(interval,fn) in SOURCES.items():
+        last=s.get('status',{}).get(name,{}).get('checked')
+        if last and (NOW-dt.datetime.fromisoformat(last)).total_seconds()<interval*60-60: continue
+        try: update(s,name,fn())
+        except Exception as e:
+            s.setdefault('status',{})[name]={'ok':False,'checked':STAMP,'error':type(e).__name__}
+            print(name,'FAILED',type(e).__name__)
+    pending=s.setdefault('pending',{})
+    topic=os.environ.get('NTFY_TOPIC','')
+    try:
+        if not topic: raise ValueError('NTFY_TOPIC not configured')
+        link='https://uris-astronomy.github.io/TOS-Scientific-Data-Centre/'
+        if os.environ.get('TEST_PUSH')=='true': push(topic,'TOS TEST','Notification test only; not a scientific event.',link)
+        if pending:
+            rows=list(pending.values())
+            msg='\n'.join(x['source']+': '+x['title'] for x in rows[:6])
+            push(topic,'TOS: '+str(len(rows))+' new records',msg[:1500],link)
+            pending.clear()
+        s['notification']={'ok':True,'checked':STAMP,'pending':len(pending)}
+    except Exception as e:
+        s['notification']={'ok':False,'checked':STAMP,'pending':len(pending),'error':type(e).__name__ if topic else 'NTFY_TOPIC not configured'}
+    records=sorted(s.get('records',{}).values(),key=lambda x:x['collected_at'],reverse=True)[:5000]
+    s['records']={x['id']:x for x in records}
+    SITE.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps(s,ensure_ascii=False,separators=(',',':')))
+    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification']},ensure_ascii=False,separators=(',',':')))
+if __name__=='__main__': main()
