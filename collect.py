@@ -92,6 +92,31 @@ def push(topic,title,message,link):
     if not re.fullmatch(r'[A-Za-z0-9_-]{24,64}',topic): raise ValueError('Invalid topic')
     payload=json.dumps({'topic':topic,'title':title,'message':message,'click':link,'tags':['telescope']}).encode()
     http('https://ntfy.sh/',payload,{'Content-Type':'application/json'})
+
+def enrich_reports(s):
+    """Fetch official individual GCN JSON; keep bounded retries independent of source polling."""
+    from concurrent.futures import ThreadPoolExecutor
+    records=s.get('records',{})
+    candidates=[r for r in records.values() if r['source']=='GCN' and not r.get('data',{}).get('body') and re.fullmatch(r'GCN:\d+',r['id'])]
+    candidates.sort(key=lambda r:int(r['id'].split(':')[1]),reverse=True)
+    def get(r):
+        key=r['id'].split(':')[1]
+        try:
+            j=js('https://gcn.nasa.gov/circulars/'+key+'.json')
+            if str(j.get('circularId'))!=key or not isinstance(j.get('body'),str) or not j['body'].strip(): raise ValueError('Invalid circular')
+            if len(j['body'])>200000: raise ValueError('Report too large')
+            return r['id'],{k:j[k] for k in ('body','subject','eventId','eventType','createdOn','circularId','format') if k in j}
+        except Exception as e:
+            print('GCN report',key,'unavailable',type(e).__name__)
+            return r['id'],None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for key,details in pool.map(get,candidates[:24]):
+            if details:
+                records[key]['data'].update(details)
+                if key in s.get('pending',{}): s['pending'][key]['data'].update(details)
+    gcn_records=[r for r in records.values() if r['source']=='GCN']
+    s['report_status']={'checked':STAMP,'available':sum(bool(r['data'].get('body')) for r in gcn_records),'total':len(gcn_records)}
+
 def main():
     s=json.loads(STATE.read_text()) if STATE.exists() else {}
     for name,(interval,fn) in SOURCES.items():
@@ -101,6 +126,7 @@ def main():
         except Exception as e:
             s.setdefault('status',{})[name]={'ok':False,'checked':STAMP,'error':type(e).__name__}
             print(name,'FAILED',type(e).__name__,str(e)[:250])
+    enrich_reports(s)
     pending=s.setdefault('pending',{})
     topic=os.environ.get('NTFY_TOPIC','')
     try:
@@ -121,5 +147,5 @@ def main():
     s['records']={x['id']:x for x in records}
     SITE.mkdir(exist_ok=True)
     STATE.write_text(json.dumps(s,ensure_ascii=False,separators=(',',':')))
-    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification']},ensure_ascii=False,separators=(',',':')))
+    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification'],'report_status':s.get('report_status',{})},ensure_ascii=False,separators=(',',':')))
 if __name__=='__main__': main()
