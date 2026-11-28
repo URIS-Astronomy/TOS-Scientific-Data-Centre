@@ -10,6 +10,7 @@ on:
       - 'site/weather.js'
       - 'site/network.js'
       - 'site/advanced.js'
+      - 'site/alerts.js'
       - 'site/install.js'
       - 'site/manifest.webmanifest'
       - 'site/icon.svg'
