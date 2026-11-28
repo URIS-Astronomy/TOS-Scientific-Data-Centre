@@ -116,7 +116,10 @@ def table_spectrum(i,xcol,ycol,row=0,errcol=''):
         v=a.astype(float)
         null=h.columns[name].null
         if null is not None:
-            try: v[a==float(null)]=np.nan
+            try:
+                column=h.columns[name]
+                physical=float(null)*float(column.bscale or 1)+float(column.bzero or 0)
+                v[a==physical]=np.nan
             except (ValueError,TypeError): pass
         return v,str(h.columns[name].unit or '')
     x,xu=col(xcol);y,yu=col(ycol)
@@ -171,6 +174,28 @@ def photometry(i,z,x,y,r,inner,outer,err=-1,dq=-1):
     sigma=math.sqrt(max(0,var))
     return {'net_sum':finite(flux),'uncertainty':finite(sigma),'snr':finite(flux/sigma) if sigma>0 else None,'sky_median':finite(bg),'sky_std':finite(noise),'sky_pixels':len(sky),'aperture_area_pixels':area,'image_unit':str(_hdu(i).header.get('BUNIT','')),'method':method,'warning':'Pixel-value sum, not calibrated flux; surface-brightness units require pixel solid angle. Assumes independent pixels; correlated noise and aperture corrections not included.'}
 
+
+def differential(i,z,x,y,cx,cy,r,inner,outer,err=-1,dq=-1,reference_mag=None,reference_sigma=None):
+    if math.hypot(float(x)-float(cx),float(y)-float(cy))<=2*float(outer):
+        raise ValueError('Use nonoverlapping target and comparison sky annuli')
+    target=photometry(i,z,x,y,r,inner,outer,err,dq)
+    comparison=photometry(i,z,cx,cy,r,inner,outer,err,dq)
+    a,b=target['net_sum'],comparison['net_sum']
+    if a is None or b is None or min(a,b)<=0: raise ValueError('Both background-subtracted sums must be positive')
+    delta=-2.5*math.log10(a/b)
+    sigma=2.5/math.log(10)*math.hypot(target['uncertainty']/a,comparison['uncertainty']/b)
+    result={'delta_magnitude':delta,'estimated_uncertainty_mag':sigma,'flux_ratio':a/b,'target':target,'comparison':comparison,'warning':'Same-image, same-band differential magnitude. Assumes comparable PSFs, no saturation, independent noise, and identical aperture corrections.'}
+    if reference_mag is not None:
+        m=float(reference_mag)
+        if not math.isfinite(m): raise ValueError('Invalid comparison magnitude')
+        result['estimated_target_magnitude']=m+delta
+        if reference_sigma is not None:
+            e=float(reference_sigma)
+            if not math.isfinite(e) or e<0: raise ValueError('Invalid comparison magnitude uncertainty')
+            result['estimated_target_magnitude_uncertainty']=math.hypot(sigma,e)
+        else: result['warning']+=' Comparison magnitude uncertainty not provided.'
+    return result
+
 def dispatch(op,args):
-    funcs={'open':open_file,'preview':image_preview,'spectrum':table_spectrum,'cube':cube_spectrum,'photometry':photometry,'close':close}
+    funcs={'open':open_file,'preview':image_preview,'spectrum':table_spectrum,'cube':cube_spectrum,'photometry':photometry,'differential':differential,'close':close}
     return json.dumps(funcs[op](**args),allow_nan=False)
