@@ -7,6 +7,10 @@ on:
       - 'site/science*'
       - 'site/mission*'
       - 'site/index.html'
+      - 'site/weather.js'
+      - 'site/install.js'
+      - 'site/manifest.webmanifest'
+      - 'site/icon.svg'
       - 'site/research.js'
       - 'checks/**'
       - '.github/workflows/science-check.yml'
@@ -25,7 +29,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install science verification dependencies
-        run: python -m pip install astropy==7.0.1 numpy==2.2.5 playwright==1.51.0
+        run: python -m pip install astropy==7.0.1 numpy==2.2.5 playwright==1.51.0 Pillow==11.3.0
+      - name: Build and verify PNG launcher icons
+        run: python checks/build_icons.py
       - name: Test scientific engine
         run: python checks/verify_science.py -v
       - name: Install Chromium
