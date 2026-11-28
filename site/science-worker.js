@@ -1,7 +1,7 @@
 /* All FITS data remains in this worker's virtual filesystem. */
 let py,ready;
 async function init(id){const progress=message=>self.postMessage({id,progress:message});
- if(!ready)ready=(async()=>{progress('Runtime 1/3: loading Pyodide…');try{importScripts('https://cdn.jsdelivr.net/pyodide/v0.29.2/full/pyodide.js')}catch(e){throw Error('Runtime script unavailable: '+e.message)}py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.29.2/full/'});progress('Runtime 2/3: loading Astropy and dependencies…');await py.loadPackage('astropy');progress('Runtime 3/3: loading TOS science engine…');const r=await fetch('science_engine.py?v=57');if(!r.ok)throw Error('Science engine missing');await py.runPythonAsync(await r.text());return true})();
+ if(!ready)ready=(async()=>{progress('Runtime 1/3: loading Pyodide…');try{importScripts('https://cdn.jsdelivr.net/pyodide/v0.29.2/full/pyodide.js')}catch(e){throw Error('Runtime script unavailable: '+e.message)}py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.29.2/full/'});progress('Runtime 2/3: loading Astropy and dependencies…');await py.loadPackage('astropy');progress('Runtime 3/3: loading TOS science engine…');const r=await fetch('science_engine.py?v=60');if(!r.ok)throw Error('Science engine missing');await py.runPythonAsync(await r.text());return true})();
  return ready;
 }
 self.onmessage=async e=>{
