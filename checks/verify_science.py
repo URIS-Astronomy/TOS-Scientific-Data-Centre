@@ -17,6 +17,17 @@ def fixture(path):
     t=fits.BinTableHDU.from_columns(cols,name='SPECTRUM')
     c=fits.CompImageHDU(a.astype(np.int16),compression_type='RICE_1',name='COMPRESSED')
     fits.HDUList([fits.PrimaryHDU(),h,e,q,cube,t,c]).writeto(path,overwrite=True)
+def large_fixture(path):
+    # Sparse but valid uncompressed FITS cube, >128 MiB. First plane contains zeros.
+    h=fits.Header()
+    for k,v in [('SIMPLE',True),('BITPIX',16),('NAXIS',3),('NAXIS1',2048),('NAXIS2',2048),('NAXIS3',20),('EXTEND',True)]:
+        h[k]=v
+    header=h.tostring(sep='',endcard=True,padding=True).encode('ascii')
+    n=2048*2048*20*2
+    with open(path,'wb') as out:
+        out.write(header)
+        out.truncate(len(header)+((n+2879)//2880)*2880)
+
 class ScienceTest(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.path=pathlib.Path(self.temp.name)/'fixture.fits'
@@ -27,6 +38,13 @@ class ScienceTest(unittest.TestCase):
         self.assertEqual(self.info[6]['compressed'],True)
         np.testing.assert_array_equal(s.plane(1),s.plane(6))
         p=s.image_preview(6);self.assertEqual((p['width'],p['height']),(80,80));self.assertEqual(len(p['pixels']),6400)
+    def test_large_cube_plane(self):
+        path=self.path.with_name('large.fits');large_fixture(path)
+        self.assertGreater(path.stat().st_size,128*1024*1024)
+        s.open_file(path)
+        self.assertEqual(s.plane(0,19).shape,(2048,2048))
+        self.assertEqual(s.image_preview(0,19)['original_width'],2048)
+        with self.assertRaises(ValueError):s.image_data(0)
     def test_gzip(self):
         z=self.path.with_suffix('.fits.gz')
         with gzip.open(z,'wb') as f:f.write(self.path.read_bytes())
@@ -50,4 +68,5 @@ class ScienceTest(unittest.TestCase):
 if __name__=='__main__':
     import sys
     if len(sys.argv)>1 and sys.argv[1]=='--fixture':fixture(sys.argv[2])
+    elif len(sys.argv)>1 and sys.argv[1]=='--large-fixture':large_fixture(sys.argv[2])
     else:unittest.main()
