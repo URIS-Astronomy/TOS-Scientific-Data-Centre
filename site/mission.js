@@ -38,9 +38,10 @@
  }
  document.getElementById('all-reports').onclick=()=>{show('library');const source=document.getElementById('source');source.value='GCN';source.dispatchEvent(new Event('input'))};
 
- function back(){if(view!=='overview'){history.back()}else if(confirm('Return to previous app or browser page?')){window.TOSOps?.exit?.()}}
+ function back(){if(view!=='overview'){history.back()}else window.TOSOps?.exit?.()}
  history.replaceState({tos:true,view:'overview'},'',location.pathname+location.search);
- window.addEventListener('popstate',e=>{if(e.state?.tos)show(e.state.view,true);else show('overview',true)});
+ let guarded=false;document.addEventListener('pointerdown',()=>{if(!guarded){guarded=true;if(view==='overview')history.pushState({tos:true,view:'overview',guard:true},'',location.pathname+location.search+'#overview')}},{once:true,capture:true});
+ window.addEventListener('popstate',e=>{const was=view;if(e.state?.tos){show(e.state.view,true);if(was==='overview'&&view==='overview'&&!e.state.guard){history.pushState({tos:true,view:'overview',guard:true},'',location.pathname+location.search+'#overview');window.TOSOps?.exit?.()}}else show('overview',true)});
  window.TOSMission={show,telemetry,back};
  show('overview',true);
  if(typeof data!=='undefined'&&Array.isArray(data.records))telemetry(data);
