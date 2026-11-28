@@ -1,6 +1,6 @@
-const CACHE='tos-shell-v55';
+const CACHE='tos-shell-v56';
 const BASE=new URL('./',self.registration.scope);
-const SHELL=['./','./manifest.webmanifest','./tos-icon-192.png?v=55','./tos-icon-512.png?v=55','./tos-maskable-512.png?v=55','./mission.css?v=55','./science.js?v=55','./research.js?v=55','./mission.js?v=55','./celestial.js?v=55','./operations.js?v=55','./install.js?v=55','./weather.js?v=55','./tos-emblem.png?v=55','./icon.svg?v=55','./science-worker.js?v=55','./science_engine.py?v=55'];
+const SHELL=['./','./manifest.webmanifest','./tos-icon-192.png?v=56','./tos-icon-512.png?v=56','./tos-maskable-512.png?v=56','./mission.css?v=56','./science.js?v=56','./research.js?v=56','./mission.js?v=56','./celestial.js?v=56','./operations.js?v=56','./install.js?v=56','./weather.js?v=56','./tos-emblem.png?v=56','./icon.svg?v=56','./science-worker.js?v=56','./science_engine.py?v=56'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  // Fetch a coherent fresh shell; an HTTP cache must not supply a prior build.
@@ -8,7 +8,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('tos-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
-self.addEventListener('message',event=>{if(event.data?.type==='TOS_BUILD')event.ports[0]?.postMessage({build:'5.5'})});
+self.addEventListener('message',event=>{if(event.data?.type==='TOS_BUILD')event.ports[0]?.postMessage({build:'5.6'})});
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname))return;
