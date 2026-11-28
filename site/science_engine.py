@@ -47,33 +47,58 @@ def image_data(i):
     if a.shape!=tuple(shape): raise ValueError('Unexpected image shape')
     return a
 
-def plane(i,z=0):
+def image_shape(i,z=0):
     h=_hdu(i)
     if not isinstance(h,(fits.PrimaryHDU,fits.ImageHDU,fits.CompImageHDU)): raise ValueError('Select an image HDU')
     shape=tuple(int(h.header.get('NAXIS'+str(j),0)) for j in range(int(h.header.get('NAXIS',0)),0,-1))
-    if len(shape) not in (2,3) or math.prod(shape[-2:])>MAX_PIXELS or math.prod(shape)==0: raise ValueError('Selected plane exceeds device pixel budget')
+    if len(shape) not in (2,3) or math.prod(shape)==0: raise ValueError('Select a nonempty 2D image or cube')
     if len(shape)==3 and not 0<=int(z)<shape[0]: raise ValueError('Invalid cube channel')
-    if isinstance(h,fits.CompImageHDU) and math.prod(shape)>MAX_PIXELS: raise ValueError('Large compressed cube exceeds safe decompression budget')
-    return np.asarray(h.section[int(z),:,:] if len(shape)==3 else h.section[:,:],dtype=float)
+    return shape
 
-def image_preview(i,z=0,stretch='asinh',palette='mono',projection='slice'):
-    if projection=='mean' and int(_hdu(i).header.get('NAXIS',0))==3:
+def region(i,z,ys,xs):
+    h=_hdu(i)
+    shape=image_shape(i,z)
+    return np.asarray(h.section[int(z),ys,xs] if len(shape)==3 else h.section[ys,xs],dtype=float)
+
+def plane(i,z=0):
+    shape=image_shape(i,z)
+    if math.prod(shape[-2:])>MAX_PIXELS: raise ValueError('Full plane exceeds device budget; use preview or local aperture')
+    return region(i,z,slice(None),slice(None))
+
+def image_preview(i,z=0,stretch='asinh',palette='mono',projection='slice',zoom=1,cx=None,cy=None):
+    shape=image_shape(i,z)
+    h,w=shape[-2:]
+    zoom=max(1,min(16,int(zoom)))
+    vw,vh=max(1,math.ceil(w/zoom)),max(1,math.ceil(h/zoom))
+    x0=max(0,min(w-vw,int((w-1)/2 if cx is None else cx)-vw//2))
+    y0=max(0,min(h-vh,int((h-1)/2 if cy is None else cy)-vh//2))
+    step=max(1,math.ceil(max(vh,vw)/1000))
+    # Read narrow horizontal bands, never materialize an entire oversized plane.
+    # Bound each read by actual pixels, not the number of displayed pixels.
+    if vw>MAX_PIXELS: raise ValueError('Image row exceeds device budget')
+    batch=max(1,min(32,MAX_PIXELS//max(1,vw*step)))
+    yy=list(range(y0,y0+vh,step))
+    sample=np.empty((len(yy),math.ceil(vw/step)),dtype=float)
+    if projection=='mean' and len(shape)==3:
+        if math.prod(shape)>MAX_PIXELS: raise ValueError('Full cube projection exceeds device budget; select a single channel')
         a=image_data(i)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore',RuntimeWarning)
-            p=np.nanmean(np.where(np.isfinite(a),a,np.nan),axis=0,dtype=float)
-    else: p=plane(i,z)
-    h,w=p.shape
-    step=max(1,math.ceil(max(h,w)/1000))
-    sample=p[::step,::step]
-    if not np.any(np.isfinite(sample)): raise ValueError('No finite display pixels')
+            sample=np.nanmean(a[:,y0:y0+vh:step,x0:x0+vw:step],axis=0,dtype=float)
+    else:
+        for k in range(0,len(yy),batch):
+            end=min(len(yy),k+batch)
+            # Contiguous slices are supported by compressed and ordinary image HDUs.
+            block=region(i,z,slice(yy[k],yy[end-1]+1),slice(x0,x0+vw))
+            sample[k:end]=block[::step,::step]
+    if not np.any(np.isfinite(sample)): raise ValueError('No finite display pixels in this region')
     lo,hi=np.nanpercentile(np.where(np.isfinite(sample),sample,np.nan),[1,99])
     if hi<=lo: hi=lo+max(1,abs(lo)*1e-8)
     norm=np.clip((sample-lo)/(hi-lo),0,1)
     if stretch=='asinh': norm=np.arcsinh(10*norm)/np.arcsinh(10)
     elif stretch=='sqrt': norm=np.sqrt(norm)
     norm=np.nan_to_num(norm,nan=0,posinf=1,neginf=0)
-    return {'width':sample.shape[1],'height':sample.shape[0],'original_width':w,'original_height':h,'step':step,'lo':finite(lo),'hi':finite(hi),'pixels':np.rint(norm[::-1]*255).astype(np.uint8).ravel().tolist(),'unit':str(_hdu(i).header.get('BUNIT','')),'projection':projection}
+    return {'width':sample.shape[1],'height':sample.shape[0],'original_width':w,'original_height':h,'step':step,'x0':x0,'y0':y0,'lo':finite(lo),'hi':finite(hi),'pixels':np.rint(norm[::-1]*255).astype(np.uint8).ravel().tolist(),'unit':str(_hdu(i).header.get('BUNIT','')),'projection':projection}
 
 def spectral_axis(i,n):
     # Only use a separable spectral WCS corresponding to FITS axis 3.
@@ -136,21 +161,20 @@ def table_spectrum(i,xcol,ycol,row=0,errcol=''):
     return result
 
 def photometry(i,z,x,y,r,inner,outer,err=-1,dq=-1):
-    p=plane(i,z)
+    shape=image_shape(i,z)
     x,y,r,inner,outer=map(float,(x,y,r,inner,outer))
     if not all(map(math.isfinite,(x,y,r,inner,outer))) or not (1<=r<inner<outer<=100): raise ValueError('Require 1 ≤ aperture < sky inner < sky outer ≤ 100 pixels')
-    h,w=p.shape
+    h,w=shape[-2:]
     if x-outer<-.5 or y-outer<-.5 or x+outer>w-.5 or y+outer>h-.5: raise ValueError('Aperture/annulus intersects image edge')
     xa,xb=max(0,int(math.floor(x-outer))),min(w,int(math.ceil(x+outer))+1)
     ya,yb=max(0,int(math.floor(y-outer))),min(h,int(math.ceil(y+outer))+1)
-    cut=p[ya:yb,xa:xb]
+    cut=region(i,z,slice(ya,yb),slice(xa,xb))
     yy,xx=np.mgrid[ya:yb,xa:xb]
     dist=(xx-x)**2+(yy-y)**2
     valid=np.isfinite(cut)
     if int(dq)>=0:
-        q=plane(dq,z)
-        if q.shape!=p.shape: raise ValueError('DQ shape mismatch')
-        valid &= q[ya:yb,xa:xb]==0
+        if image_shape(dq,z)!=shape: raise ValueError('DQ shape mismatch')
+        valid &= region(dq,z,slice(ya,yb),slice(xa,xb))==0
     # Fractional aperture area, 5x5 subpixel approximation.
     weight=np.zeros(cut.shape)
     for u in (-.4,-.2,0,.2,.4):
@@ -166,9 +190,8 @@ def photometry(i,z,x,y,r,inner,outer,err=-1,dq=-1):
     # Uncertainty of median sky, independent normal pixels approximation.
     sky_var=(1.2533*noise/math.sqrt(len(sky))*area)**2
     if int(err)>=0:
-        e=plane(err,z)
-        if e.shape!=p.shape: raise ValueError('ERR shape mismatch')
-        e=e[ya:yb,xa:xb]
+        if image_shape(err,z)!=shape: raise ValueError('ERR shape mismatch')
+        e=region(err,z,slice(ya,yb),slice(xa,xb))
         if np.any((weight>0)&(~np.isfinite(e)|(e<0))): raise ValueError('Invalid aperture uncertainties')
         var=float(np.sum(np.where(weight>0,e,0)**2*weight**2))+sky_var
         method='Selected 1-sigma ERR image + estimated median sky uncertainty'
