@@ -96,7 +96,7 @@ def main():
     s=json.loads(STATE.read_text()) if STATE.exists() else {}
     for name,(interval,fn) in SOURCES.items():
         last=s.get('status',{}).get(name,{}).get('checked')
-        if last and (NOW-dt.datetime.fromisoformat(last)).total_seconds()<interval*60-60: continue
+        if last and s.get('status',{}).get(name,{}).get('ok') and (NOW-dt.datetime.fromisoformat(last)).total_seconds()<interval*60-60: continue
         try: update(s,name,fn())
         except Exception as e:
             s.setdefault('status',{})[name]={'ok':False,'checked':STAMP,'error':type(e).__name__}
