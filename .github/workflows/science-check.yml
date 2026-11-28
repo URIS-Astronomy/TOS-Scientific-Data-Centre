@@ -8,6 +8,7 @@ on:
       - 'site/mission*'
       - 'site/index.html'
       - 'site/weather.js'
+      - 'site/network.js'
       - 'site/install.js'
       - 'site/manifest.webmanifest'
       - 'site/icon.svg'
