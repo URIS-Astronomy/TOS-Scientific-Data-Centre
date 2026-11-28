@@ -193,7 +193,7 @@ def main():
     topic=os.environ.get('NTFY_TOPIC','')
     try:
         if not topic: raise ValueError('NTFY_TOPIC not configured')
-        link='https://uris-astronomy.github.io/TOS-Scientific-Data-Centre/'
+        link='https://uris-astronomy.github.io/TOS-Scientific-Data-Centre/#alerts'
         if os.environ.get('TEST_PUSH')=='true' or not s.get('push_test_accepted'):
             push(topic,'TOS TEST','Cloud notification test only; not a scientific event.',link)
             s['push_test_accepted']=STAMP
