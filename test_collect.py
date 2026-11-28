@@ -14,6 +14,11 @@ class Tests(unittest.TestCase):
         self.assertFalse(update(s,'GCN',[a,b,b]))
         self.assertEqual(len(s['pending']),1)
         self.assertEqual(len(s['records']),2)
+        self.assertEqual(list(s['alert_history']),['GCN:2'])
+        s['pending'].clear()
+        update(s,'GCN',[a,b])
+        self.assertFalse(s['pending'])
+        self.assertEqual(list(s['alert_history']),['GCN:2'])
     def test_parse(self):
         x=parse_gcn('<a href="/circulars/123">GRB 260101</a>')
         self.assertEqual(x[0]['id'],'GCN:123')
