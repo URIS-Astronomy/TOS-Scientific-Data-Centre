@@ -106,13 +106,15 @@ def main():
     try:
         if not topic: raise ValueError('NTFY_TOPIC not configured')
         link='https://uris-astronomy.github.io/TOS-Scientific-Data-Centre/'
-        if os.environ.get('TEST_PUSH')=='true': push(topic,'TOS TEST','Notification test only; not a scientific event.',link)
+        if os.environ.get('TEST_PUSH')=='true' or not s.get('push_test_accepted'):
+            push(topic,'TOS TEST','Cloud notification test only; not a scientific event.',link)
+            s['push_test_accepted']=STAMP
         if pending:
             rows=list(pending.values())
             msg='\n'.join(x['source']+': '+x['title'] for x in rows[:6])
             push(topic,'TOS: '+str(len(rows))+' new records',msg[:1500],link)
             pending.clear()
-        s['notification']={'ok':True,'checked':STAMP,'pending':len(pending)}
+        s['notification']={'ok':True,'checked':STAMP,'pending':len(pending),'test_accepted_at':s.get('push_test_accepted')}
     except Exception as e:
         s['notification']={'ok':False,'checked':STAMP,'pending':len(pending),'error':type(e).__name__ if topic else 'NTFY_TOPIC not configured'}
     records=sorted(s.get('records',{}).values(),key=lambda x:x['collected_at'],reverse=True)[:5000]
