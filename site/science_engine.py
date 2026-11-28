@@ -223,6 +223,37 @@ def differential(i,z,x,y,cx,cy,r,inner,outer,err=-1,dq=-1,reference_mag=None,ref
         else: result['warning']+=' Comparison magnitude uncertainty not provided.'
     return result
 
+
+def pixel_world(i,x,y):
+    shape=image_shape(i)
+    x,y=float(x),float(y)
+    if not math.isfinite(x+y) or not (0<=x<shape[-1] and 0<=y<shape[-2]):
+        raise ValueError('Pixel outside image')
+    w=WCS(_hdu(i).header,fobj=_hdul)
+    if not w.has_celestial or not w.celestial.is_celestial:
+        raise ValueError('No usable celestial WCS in this HDU')
+    sky=w.celestial.pixel_to_world(x,y).icrs
+    ra,dec=float(sky.ra.deg),float(sky.dec.deg)
+    if not math.isfinite(ra+dec): raise ValueError('Invalid WCS result')
+    return {'ra_deg':ra,'dec_deg':dec,'frame':'ICRS','x':x,'y':y,'hdu':int(i),'warning':'WCS from original FITS header; astrometric accuracy not independently verified.'}
+
+def periodogram(time, value, minimum_period, maximum_period, error=None):
+    from astropy.timeseries import LombScargle
+    t,y=np.asarray(time,dtype=float),np.asarray(value,dtype=float)
+    p0,p1=float(minimum_period),float(maximum_period)
+    if t.ndim!=1 or y.shape!=t.shape or not 5<=len(t)<=10000 or not np.all(np.isfinite(t)) or not np.all(np.isfinite(y)): raise ValueError('Provide 5–10000 finite paired observations')
+    if not 0<p0<p1 or not math.isfinite(p1) or np.ptp(t)<=0 or np.ptp(y)<=0: raise ValueError('Invalid period range, time baseline or constant signal')
+    dy=None if error is None else np.asarray(error,dtype=float)
+    if dy is not None and (dy.shape!=t.shape or not np.all(np.isfinite(dy)&(dy>0))): raise ValueError('Uncertainty must be positive for every row')
+    t=t-np.min(t)
+    bins=max(512,min(10000,int(5*np.ptp(t)*(1/p0-1/p1))+1))
+    f=np.linspace(1/p1,1/p0,bins)
+    power=LombScargle(t,y,dy).power(f,method='fast')
+    if not np.any(np.isfinite(power)): raise ValueError('No finite periodogram')
+    best=int(np.nanargmax(power));period=float(1/f[best])
+    return {'frequency':f.tolist(),'power':[finite(v) for v in power],'candidate_period':period,'phase':((t/period)%1).tolist(),'warning':'Candidate period only; inspect sampling aliases, time system and independent observations. Grid capped at 10000 bins.'}
+
+
 def dispatch(op,args):
-    funcs={'open':open_file,'preview':image_preview,'spectrum':table_spectrum,'cube':cube_spectrum,'photometry':photometry,'differential':differential,'close':close}
+    funcs={'open':open_file,'preview':image_preview,'spectrum':table_spectrum,'cube':cube_spectrum,'photometry':photometry,'differential':differential,'close':close,'wcs':pixel_world,'period':periodogram}
     return json.dumps(funcs[op](**args),allow_nan=False)
