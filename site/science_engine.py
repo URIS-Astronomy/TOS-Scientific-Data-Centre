@@ -19,8 +19,9 @@ def close():
         _hdul.close()
         _hdul=None
 
-def open_file(path):
-    global _hdul
+def open_file(path,max_pixels=16000000):
+    global _hdul,MAX_PIXELS
+    MAX_PIXELS=max(16000000,min(64000000,int(max_pixels)))
     close()
     _hdul=fits.open(path,memmap=False,lazy_load_hdus=False)
     rows=[]
@@ -41,20 +42,23 @@ def image_data(i):
     h=_hdu(i)
     if not isinstance(h,(fits.PrimaryHDU,fits.ImageHDU,fits.CompImageHDU)): raise ValueError('Select an image HDU')
     shape=[int(h.header.get('NAXIS'+str(j),0)) for j in range(int(h.header.get('NAXIS',0)),0,-1)]
-    if len(shape) not in (2,3) or math.prod(shape)>MAX_PIXELS or math.prod(shape)==0: raise ValueError('Image must be 2D or 3D, up to 16 million pixels/voxels')
+    if len(shape) not in (2,3) or math.prod(shape)>MAX_PIXELS or math.prod(shape)==0: raise ValueError('Image must be 2D or 3D, within this device's pixel/voxel budget')
     a=np.asarray(h.data)
     if a.shape!=tuple(shape): raise ValueError('Unexpected image shape')
     return a
 
 def plane(i,z=0):
-    a=image_data(i)
-    if a.ndim==2: return np.asarray(a,dtype=float)
-    if not 0<=int(z)<a.shape[0]: raise ValueError('Invalid cube channel')
-    return np.asarray(a[int(z)],dtype=float)
+    h=_hdu(i)
+    if not isinstance(h,(fits.PrimaryHDU,fits.ImageHDU,fits.CompImageHDU)): raise ValueError('Select an image HDU')
+    shape=tuple(int(h.header.get('NAXIS'+str(j),0)) for j in range(int(h.header.get('NAXIS',0)),0,-1))
+    if len(shape) not in (2,3) or math.prod(shape[-2:])>MAX_PIXELS or math.prod(shape)==0: raise ValueError('Selected plane exceeds device pixel budget')
+    if len(shape)==3 and not 0<=int(z)<shape[0]: raise ValueError('Invalid cube channel')
+    if isinstance(h,fits.CompImageHDU) and math.prod(shape)>MAX_PIXELS: raise ValueError('Large compressed cube exceeds safe decompression budget')
+    return np.asarray(h.section[int(z),:,:] if len(shape)==3 else h.section[:,:],dtype=float)
 
 def image_preview(i,z=0,stretch='asinh',palette='mono',projection='slice'):
-    a=image_data(i)
-    if projection=='mean' and a.ndim==3:
+    if projection=='mean' and int(_hdu(i).header.get('NAXIS',0))==3:
+        a=image_data(i)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore',RuntimeWarning)
             p=np.nanmean(np.where(np.isfinite(a),a,np.nan),axis=0,dtype=float)
