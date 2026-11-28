@@ -15,12 +15,12 @@ async function diagnostic(){
   const image=await createImageBitmap(await r.blob());const size=image.width+'x'+image.height;image.close();if(size!==icon.sizes)throw Error('Incorrect icon size');return size
  }));
  let sw='not controlled yet';if(navigator.serviceWorker?.controller){sw=await new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve('old or unresponsive worker')},1500);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve('worker '+(e.data?.build||'unknown'))};navigator.serviceWorker.controller.postMessage({type:'TOS_BUILD'},[ch.port2])})}
- s.textContent='Interface 5.5 · manifest OK · icons '+icons.join(', ')+' · '+sw+' · '+(standalone()?'installed session':promptEvent?'install prompt ready':'browser session');
- }catch(e){s.textContent='Interface 5.5 · installation check: '+e.message}
+ s.textContent='Interface 5.6 · manifest OK · icons '+icons.join(', ')+' · '+sw+' · '+(standalone()?'installed session':promptEvent?'install prompt ready':'browser session');
+ }catch(e){s.textContent='Interface 5.6 · installation check: '+e.message}
 }
 function setup(){const b=q('install-app');if(!b)return;
  b.onclick=async()=>{if(standalone())return;if(promptEvent){const e=promptEvent;promptEvent=null;try{await e.prompt();const r=await e.userChoice;state();q('install-status').textContent=r.outcome==='accepted'?'Installation accepted by browser.':'Installation dismissed. Use browser menu to retry.'}catch(err){state();q('install-status').textContent='Browser declined prompt. Use menu installation.'}}else{q('install-help').hidden=false;q('install-help').scrollIntoView({block:'nearest'});diagnostic()}};
- q('update-app').onclick=async()=>{q('build-status').textContent='Checking application update…';try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.update()}catch(e){}const url=new URL('./',location.href);url.searchParams.set('build','55');url.searchParams.set('refresh',String(Date.now()));location.replace(url.href)};
+ q('update-app').onclick=async()=>{q('build-status').textContent='Checking application update…';try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.update()}catch(e){}const url=new URL('./',location.href);url.searchParams.set('build','56');url.searchParams.set('refresh',String(Date.now()));location.replace(url.href)};
  q('share-app').onclick=async()=>{const url=new URL('./',location.href).href;try{if(navigator.share)await navigator.share({title:'TOS Mission Control',url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);q('install-status').textContent='Application link copied.'}else q('install-status').textContent=url}catch(e){if(e.name!=='AbortError')q('install-status').textContent=url}};
  state();matchMedia('(display-mode: standalone)').addEventListener?.('change',state);navigator.serviceWorker?.addEventListener('controllerchange',diagnostic);diagnostic()
 }
