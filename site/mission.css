@@ -53,3 +53,24 @@ main,footer{margin-left:76px}main{max-width:none;padding:18px 24px 28px}.global-
 @media(max-width:760px){.wx-header{flex-wrap:wrap}.wx-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-panel{padding:10px}.wx-days{grid-template-columns:repeat(2,minmax(0,1fr))}.install-panel>div:first-child{flex-basis:100%}.wx-controls select{flex:1}.wx-stat strong{font-size:17px}}
 
 #open-weather{width:100%;margin:8px 0 0;background:#165368;border-color:#65dfea;color:#e3fcff;font-weight:600}.install-panel #build-status{flex-basis:100%;overflow-wrap:anywhere}.wx-header{align-items:center;flex-wrap:wrap}.wx-header>div{flex:1;min-width:170px}@media(max-width:760px){.mission-nav button{min-width:0;font-size:9px}.mission-nav .navtext{white-space:normal;line-height:1.1}.mission-nav button svg{width:18px;height:18px}.wx-header button{font-size:11px}}
+
+/* Accessible research appearance. Charts/astronomy imagery retain scientific colors. */
+[hidden]{display:none!important}
+.brand-orbit{object-fit:contain;border-radius:0;filter:none}
+.lab-tool-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;margin:12px 0}.lab-tool-menu button{margin:0;min-height:44px}
+#theme-select{min-height:34px;max-width:125px;padding:5px 8px;font-size:12px}
+:root[data-theme="light"]{color-scheme:light;--bg:#e8edf2;--panel:#f7f9fb;--edge:#c3ced9;--fg:#1c2d3d;--muted:#4c6174;--cyan:#146d83;--soft:#edf2f6;--active:#d4e9ef;--ink:#105369}
+:root[data-theme="warm"]{color-scheme:light;--bg:#e9e4da;--panel:#f8f3e9;--edge:#c9bdac;--fg:#352f28;--muted:#655a4e;--cyan:#785b35;--soft:#eee7db;--active:#e5d5bb;--ink:#6d4826}
+:root:is([data-theme="light"],[data-theme="warm"]) body{background:var(--bg);color:var(--fg)}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(header,.mission-nav,section,.glass-panel,.command-panel,.install-panel,.wx-panel,.deck-head,.exit-mask){background:var(--panel);border-color:var(--edge);color:var(--fg);box-shadow:none}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(.command-deck,.command-grid){background:none;border:0}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(.deck-metrics>div,.metrics div,.status>div,.record,.fields div,.bar,.category-grid button,.lab-report,.engine-status,.lab-tags span,.product-item,.archive-preview,.wx-stat,.wx-day,.wx-window,#celestial-selected,.global-search,.report-tile,.target-symbol,.alert-icon){background:var(--soft);border-color:var(--edge);color:var(--fg);box-shadow:none}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(button,input,select,textarea,.lab-workspace textarea,.science-deck textarea,.dock-card,.dock-card.violet,.lab-tabs button){background:var(--panel);border-color:var(--edge);color:var(--fg);box-shadow:none;text-shadow:none}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(button:hover,.mission-nav button[aria-current=true],.lab-tabs button[aria-pressed=true],.category-grid button[aria-pressed=true],.celestial-tools button[aria-pressed=true],.research-open,.deck-primary,#open-weather,.install-panel #install-app:not(:disabled)){background:var(--active);border-color:var(--cyan);color:var(--ink);box-shadow:none}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(.tag,.eyebrow,.version,.brand small,.deck-heading h2 span,.deck-connection,.panel-icon,.deck-link,a,.dock-orb,.dock-card>span:last-child,.deck-metrics strong,.metrics strong,.category-grid strong,.wx-stat strong,.wx-day b,.weather-values strong,.report-tile span,.alert-row small){color:var(--ink);text-shadow:none}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(small,.muted,.fields dt,.lab-input,pre,.category-grid span,.brand small,.install-panel p,.install-panel #install-help,.session-bar,.wx-header p,#wx-status,#weather-result,.archive-preview figcaption,footer,.deck-connection small,.weather-inputs label,.wx-stat small){color:var(--muted)}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(.target-row,.alert-row,.lab-top,.wx-table th,.wx-table td){border-color:var(--edge)}
+:root:is([data-theme="light"],[data-theme="warm"]) .wx-table th{background:var(--active);color:var(--ink)}
+:root:is([data-theme="light"],[data-theme="warm"]) .ok{color:#18663e}:root:is([data-theme="light"],[data-theme="warm"]) .err{color:#a33230}
+:root:is([data-theme="light"],[data-theme="warm"]) :is(.dock-card:before,.deck-connection i){animation:none;box-shadow:none}
+@media(max-width:760px){#theme-select{max-width:90px;font-size:10px}.lab-tool-menu{grid-template-columns:repeat(2,minmax(0,1fr))}.top-actions{flex-wrap:wrap;justify-content:flex-end}.brand{flex-basis:155px}}
