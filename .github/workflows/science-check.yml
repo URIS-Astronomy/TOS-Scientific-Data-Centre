@@ -9,6 +9,7 @@ on:
       - 'site/index.html'
       - 'site/weather.js'
       - 'site/network.js'
+      - 'site/advanced.js'
       - 'site/install.js'
       - 'site/manifest.webmanifest'
       - 'site/icon.svg'
