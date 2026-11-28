@@ -14,9 +14,9 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname))return;
  // Never cache science data, live weather or download payloads.
  if(request.mode==='navigate'){
-  event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await caches.open(CACHE)).match(BASE.href)||Response.error()}})());return;
+  event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await (await caches.open(CACHE)).match(BASE.href))||Response.error()}})());return;
  }
  if(SHELL.some(p=>new URL(p,BASE).href===url.href)){
-  event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await caches.open(CACHE)).match(request)||Response.error()}})())
+  event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await (await caches.open(CACHE)).match(request))||Response.error()}})())
  }
 });
