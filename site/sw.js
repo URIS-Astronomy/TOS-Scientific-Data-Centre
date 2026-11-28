@@ -1,6 +1,6 @@
-const CACHE='tos-shell-v60';
+const CACHE='tos-shell-v61';
 const BASE=new URL('./',self.registration.scope);
-const SHELL=['./','./manifest.webmanifest','./tos-icon-192.png?v=60','./tos-icon-512.png?v=60','./tos-maskable-512.png?v=60','./mission.css?v=60','./science.js?v=60','./research.js?v=60','./mission.js?v=60','./celestial.js?v=60','./operations.js?v=60','./install.js?v=60','./weather.js?v=60','./network.js?v=60','./advanced.js?v=60','./tos-emblem.png?v=60','./icon.svg?v=60','./science-worker.js?v=60','./science_engine.py?v=60'];
+const SHELL=['./','./manifest.webmanifest','./tos-icon-192.png?v=60','./tos-icon-512.png?v=60','./tos-maskable-512.png?v=60','./mission.css?v=61','./science.js?v=60','./research.js?v=60','./mission.js?v=60','./celestial.js?v=60','./operations.js?v=60','./install.js?v=61','./weather.js?v=60','./network.js?v=60','./advanced.js?v=60','./alerts.js?v=61','./tos-emblem.png?v=60','./icon.svg?v=60','./science-worker.js?v=60','./science_engine.py?v=60'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  // Fetch a coherent fresh shell; an HTTP cache must not supply a prior build.
@@ -8,7 +8,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('tos-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
-self.addEventListener('message',event=>{if(event.data?.type==='TOS_BUILD')event.ports[0]?.postMessage({build:'6.0'})});
+self.addEventListener('message',event=>{if(event.data?.type==='TOS_BUILD')event.ports[0]?.postMessage({build:'6.1'})});
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname))return;
@@ -20,3 +20,4 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await (await caches.open(CACHE)).match(request))||Response.error()}})())
  }
 });
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil(self.clients.openWindow(new URL('./#alerts',BASE).href))});
