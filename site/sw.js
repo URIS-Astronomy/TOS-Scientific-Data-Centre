@@ -1,4 +1,22 @@
-const CACHE='tos-shell-v52';
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./icon.svg?v=51','./manifest.webmanifest?v=52','./tos-icon-192.png?v=52','./tos-icon-512.png?v=52','./tos-maskable-512.png?v=52','./mission.css?v=52','./science.js?v=51','./research.js?v=51','./mission.js?v=52','./celestial.js?v=52','./operations.js?v=51','./install.js?v=52','./weather.js?v=52'])).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tos-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;if(e.request.mode==='navigate')e.respondWith(fetch(e.request).catch(()=>caches.match('./')));else if(/\.(?:js|css|svg|png|webmanifest)$/.test(new URL(e.request.url).pathname))e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});
+const CACHE='tos-shell-v53';
+const BASE=new URL('./',self.registration.scope);
+const SHELL=['./','./manifest.webmanifest','./tos-icon-192.png?v=53','./tos-icon-512.png?v=53','./tos-maskable-512.png?v=53','./mission.css?v=53','./science.js?v=53','./research.js?v=53','./mission.js?v=53','./celestial.js?v=53','./operations.js?v=53','./install.js?v=53','./weather.js?v=53','./icon.svg?v=53'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ // Fetch a coherent fresh shell; an HTTP cache must not supply a prior build.
+ for(const path of SHELL){const url=new URL(path,BASE);const response=await fetch(new Request(url,{cache:'reload'}));if(!response.ok)throw Error('Shell asset unavailable: '+path);await cache.put(url,response)}
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('tos-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
+self.addEventListener('message',event=>{if(event.data?.type==='TOS_BUILD')event.ports[0]?.postMessage({build:'5.3'})});
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname))return;
+ // Never cache science data, live weather or download payloads.
+ if(request.mode==='navigate'){
+  event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await caches.open(CACHE)).match(BASE.href)||Response.error()}})());return;
+ }
+ if(SHELL.some(p=>new URL(p,BASE).href===url.href)){
+  event.respondWith((async()=>{try{const response=await fetch(new Request(request,{cache:'no-store'}));if(!response.ok)throw Error('HTTP '+response.status);return response}catch(e){return (await caches.open(CACHE)).match(request)||Response.error()}})())
+ }
+});
