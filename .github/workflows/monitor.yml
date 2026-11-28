@@ -25,6 +25,7 @@ on:
       - site/icon.svg
       - site/manifest.webmanifest
       - checks/build_icons.py
+      - checks/build_security.py
       - site/sw.js
       - site/science.js
       - site/science-worker.js
@@ -87,6 +88,8 @@ jobs:
           python3 -m venv /tmp/tos-icons
           /tmp/tos-icons/bin/pip install Pillow==11.3.0
           /tmp/tos-icons/bin/python checks/build_icons.py
+      - name: Generate hashed content security policy
+        run: python3 checks/build_security.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
