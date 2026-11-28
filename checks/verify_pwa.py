@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(url,wait_until='domcontentloaded')
             page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=30000)
-            expect(page.locator('#build-status')).to_contain_text('worker 6.0',timeout=15000)
+            expect(page.locator('#build-status')).to_contain_text('worker 6.1',timeout=15000)
             expect(page.locator('#build-status')).to_contain_text('192x192, 512x512')
             cdp=ctx.new_cdp_session(page)
             manifest=cdp.send('Page.getAppManifest')
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
             expect(page.locator('#weather-studio')).to_be_visible()
             assert not errors,errors
             ctx.set_offline(False)
-            page.goto(url+'?build=60&view=weather',wait_until='domcontentloaded')
+            page.goto(url+'?build=61&view=weather',wait_until='domcontentloaded')
             expect(page.locator('#weather-studio')).to_be_visible()
             browser.close()
     finally:
