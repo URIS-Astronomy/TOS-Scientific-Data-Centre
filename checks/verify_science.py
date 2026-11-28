@@ -16,7 +16,8 @@ def fixture(path):
     cols=[fits.Column(name='WAVELENGTH',format='3D',unit='um',array=[[1.,1.2,1.4]]),fits.Column(name='FLUX',format='3D',unit='Jy',array=[[2.,3.,4.]]),fits.Column(name='ERROR',format='3D',unit='Jy',array=[[.1,.2,.3]])]
     t=fits.BinTableHDU.from_columns(cols,name='SPECTRUM')
     c=fits.CompImageHDU(a.astype(np.int16),compression_type='RICE_1',name='COMPRESSED')
-    fits.HDUList([fits.PrimaryHDU(),h,e,q,cube,t,c]).writeto(path,overwrite=True)
+    meta=fits.BinTableHDU.from_columns([fits.Column(name='ROOTNAME',format='9A',array=['example']),fits.Column(name='EXTNAME',format='3A',array=['SCI'])],name='HDRTAB')
+    fits.HDUList([fits.PrimaryHDU(),h,e,q,cube,t,c,meta]).writeto(path,overwrite=True)
 def large_fixture(path):
     # Sparse but valid uncompressed FITS cube, >128 MiB. First plane contains zeros.
     h=fits.Header()
