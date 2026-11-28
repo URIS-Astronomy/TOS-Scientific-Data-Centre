@@ -20,6 +20,11 @@ on:
       - site/mission.js
       - site/celestial.js
       - site/operations.js
+      - site/install.js
+      - site/weather.js
+      - site/icon.svg
+      - site/manifest.webmanifest
+      - checks/build_icons.py
       - site/sw.js
       - site/science.js
       - site/science-worker.js
@@ -50,6 +55,8 @@ jobs:
           node --check site/mission.js
           node --check site/celestial.js
           node --check site/operations.js
+          node --check site/install.js
+          node --check site/weather.js
           node -e "const a=require('node:assert/strict'),p=require('./site/celestial.js').project; a.ok(Math.abs(p(83,0,83,0).z-1)<1e-10); a.ok(p(263,0,83,0).z<0); a.ok(Math.abs(p(173,0,83,0).x+1)<1e-10)"
           node --check site/science.js
           node --check site/science-worker.js
@@ -75,6 +82,11 @@ jobs:
           done
           echo "Unable to persist metadata without overwriting remote changes"
           exit 1
+      - name: Build Android app icons
+        run: |
+          python3 -m venv /tmp/tos-icons
+          /tmp/tos-icons/bin/pip install Pillow==11.3.0
+          /tmp/tos-icons/bin/python checks/build_icons.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
