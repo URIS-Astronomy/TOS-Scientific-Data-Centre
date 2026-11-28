@@ -117,6 +117,36 @@ def enrich_reports(s):
     gcn_records=[r for r in records.values() if r['source']=='GCN']
     s['report_status']={'checked':STAMP,'available':sum(bool(r['data'].get('body')) for r in gcn_records),'total':len(gcn_records)}
 
+
+def enrich_products(s):
+    """Cache bounded public MAST product indexes, not binary files."""
+    from concurrent.futures import ThreadPoolExecutor
+    records=s.get('records',{})
+    candidates=[r for r in records.values() if r['source'] in ('JWST','HST') and str(r['data'].get('intentType','')).lower()!='calibration' and not isinstance(r['data'].get('tos_products'),list) and re.fullmatch(r'\d+',str(r['data'].get('obsid','')))]
+    candidates.sort(key=lambda r:(r['collected_at'],r['id']),reverse=True)
+    def get(r):
+        try:
+            req={'service':'Mast.Caom.Products','params':{'obsid':str(r['data']['obsid'])},'format':'json','pagesize':1000,'page':1}
+            j=js('https://mast.stsci.edu/api/v0/invoke',urllib.parse.urlencode({'request':json.dumps(req)}).encode())
+            if j.get('status')!='COMPLETE' or not isinstance(j.get('data'),list): raise ValueError('Invalid product response')
+            rows=[]
+            for x in j['data']:
+                if not re.fullmatch(r'mast:[A-Za-z0-9_-]+/product/[A-Za-z0-9_.+\-]+',str(x.get('dataURI',''))): continue
+                if str(x.get('dataRights','')).upper() in ('EXCLUSIVE','PROPRIETARY'): continue
+                rows.append({k:x.get(k) for k in ('dataURI','productFilename','productType','productSubGroupDescription','calib_level','size')})
+            rows.sort(key=lambda x: (str(x.get('productType')).upper()!='SCIENCE',not str(x.get('productFilename')).lower().endswith('.fits')))
+            return r['id'],rows[:80],len(rows)
+        except Exception as e:
+            print('MAST product index unavailable',r['id'],type(e).__name__)
+            return r['id'],None,0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for key,rows,count in pool.map(get,candidates[:12]):
+            if rows is not None:
+                records[key]['data']['tos_products']=rows
+                records[key]['data']['tos_product_count']=count
+    eligible=[r for r in records.values() if r['source'] in ('JWST','HST') and str(r['data'].get('intentType','')).lower()!='calibration']
+    s['product_status']={'checked':STAMP,'cached':sum(isinstance(r['data'].get('tos_products'),list) for r in eligible),'total':len(eligible)}
+
 def main():
     s=json.loads(STATE.read_text()) if STATE.exists() else {}
     for name,(interval,fn) in SOURCES.items():
@@ -127,6 +157,7 @@ def main():
             s.setdefault('status',{})[name]={'ok':False,'checked':STAMP,'error':type(e).__name__}
             print(name,'FAILED',type(e).__name__,str(e)[:250])
     enrich_reports(s)
+    enrich_products(s)
     pending=s.setdefault('pending',{})
     topic=os.environ.get('NTFY_TOPIC','')
     try:
@@ -147,5 +178,5 @@ def main():
     s['records']={x['id']:x for x in records}
     SITE.mkdir(exist_ok=True)
     STATE.write_text(json.dumps(s,ensure_ascii=False,separators=(',',':')))
-    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification'],'report_status':s.get('report_status',{})},ensure_ascii=False,separators=(',',':')))
+    (SITE/'data.json').write_text(json.dumps({'generated_at':STAMP,'records':records,'status':s.get('status',{}),'notification':s['notification'],'report_status':s.get('report_status',{}),'product_status':s.get('product_status',{})},ensure_ascii=False,separators=(',',':')))
 if __name__=='__main__': main()
