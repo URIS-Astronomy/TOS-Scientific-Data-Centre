@@ -42,7 +42,7 @@ def image_data(i):
     h=_hdu(i)
     if not isinstance(h,(fits.PrimaryHDU,fits.ImageHDU,fits.CompImageHDU)): raise ValueError('Select an image HDU')
     shape=[int(h.header.get('NAXIS'+str(j),0)) for j in range(int(h.header.get('NAXIS',0)),0,-1)]
-    if len(shape) not in (2,3) or math.prod(shape)>MAX_PIXELS or math.prod(shape)==0: raise ValueError('Image must be 2D or 3D, within this device's pixel/voxel budget')
+    if len(shape) not in (2,3) or math.prod(shape)>MAX_PIXELS or math.prod(shape)==0: raise ValueError('Image must be 2D or 3D, within the device pixel/voxel budget')
     a=np.asarray(h.data)
     if a.shape!=tuple(shape): raise ValueError('Unexpected image shape')
     return a
