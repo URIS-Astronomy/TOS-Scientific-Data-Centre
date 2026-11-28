@@ -45,6 +45,21 @@ class ScienceTest(unittest.TestCase):
         self.assertEqual(s.plane(0,19).shape,(2048,2048))
         self.assertEqual(s.image_preview(0,19)['original_width'],2048)
         with self.assertRaises(ValueError):s.image_data(0)
+    def test_user_dimensions_regression(self):
+        path=self.path.with_name('oversized.fits')
+        a=np.full((4127,4388),10,dtype=np.int16)
+        a[2000:2003,2000:2003]=30
+        fits.PrimaryHDU(a).writeto(path)
+        del a
+        s.open_file(path,max_pixels=16000000)
+        p=s.image_preview(0)
+        self.assertEqual((p['original_width'],p['original_height']),(4388,4127))
+        self.assertLessEqual(max(p['width'],p['height']),1000)
+        z=s.image_preview(0,zoom=8,cx=2001,cy=2001)
+        self.assertGreater(z['x0'],0)
+        self.assertGreater(z['y0'],0)
+        self.assertAlmostEqual(s.photometry(0,0,2001,2001,5,8,13)['net_sum'],180.)
+        with self.assertRaises(ValueError):s.plane(0)
     def test_gzip(self):
         z=self.path.with_suffix('.fits.gz')
         with gzip.open(z,'wb') as f:f.write(self.path.read_bytes())
