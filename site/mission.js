@@ -3,7 +3,7 @@
  const root=document.querySelector('main'), nav=document.querySelector('.mission-nav');
  let view='overview',labMounted=false;
  function show(next,restore=false){
-  if(!['overview','library','lab','research','health'].includes(next))return;
+  if(!['overview','library','lab','research','health','weather'].includes(next))return;
   if(!restore&&next!==view)history.pushState({tos:true,view:next},'',location.pathname+location.search+'#'+next);
   view=next;
   for(const section of root.querySelectorAll(':scope > section[data-page]'))section.hidden=!section.dataset.page.split(' ').includes(view);
